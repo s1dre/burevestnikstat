@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090a0c">
+  <title>Буревестник — статистика</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root { color-scheme: dark; --bg:#090a0c; --panel:#15171b; --panel2:#1d2025; --line:#2b2e34; --muted:#9298a2; --white:#f5f6f7; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; background:var(--bg); color:var(--white); font-family:Arial,Helvetica,sans-serif; }
+    body:before { content:""; position:fixed; z-index:0; pointer-events:none; width:min(72vw,390px); aspect-ratio:1.5; left:50%; top:43%; transform:translate(-50%,-50%); background:url("logo.webp") center/contain no-repeat; opacity:.20; }
+    #app { position:relative; z-index:1; max-width:620px; min-height:100vh; margin:auto; padding:calc(18px + env(safe-area-inset-top)) 16px calc(94px + env(safe-area-inset-bottom)); }
+    .top { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+    .brand { font-weight:900; letter-spacing:.11em; font-size:15px; }
+    .live { color:#b8bdc5; font-size:10px; letter-spacing:.12em; border:1px solid #454951; padding:6px 9px; border-radius:20px; }
+    h1 { font-size:26px; margin:0 0 5px; letter-spacing:-.04em; }
+    .sub { color:var(--muted); font-size:12px; margin-bottom:17px; }
+    .summary { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px; }
+    .stat { background:rgba(21,23,27,.92); border:1px solid var(--line); border-radius:15px; padding:14px; }
+    .stat small { display:block; color:var(--muted); font-size:11px; margin-bottom:7px; }
+    .stat strong { font-size:25px; letter-spacing:-.04em; }
+    .section-head { display:flex; align-items:center; justify-content:space-between; margin:18px 2px 10px; }
+    .section-head h2 { font-size:15px; margin:0; }
+    .section-head span { font-size:11px; color:var(--muted); }
+    .search { width:100%; background:#15171b; border:1px solid var(--line); color:white; border-radius:12px; padding:12px 13px; font-size:14px; outline:none; margin-bottom:10px; }
+    .list { display:flex; flex-direction:column; gap:7px; }
+    .player { display:grid; grid-template-columns:34px 1fr auto; gap:10px; align-items:center; background:rgba(21,23,27,.94); border:1px solid rgba(255,255,255,.07); border-radius:12px; padding:11px 12px; }
+    .rank { color:#858b95; font-size:12px; font-weight:700; text-align:center; }
+    .name { font-size:13px; font-weight:700; overflow-wrap:anywhere; }
+    .meta { color:var(--muted); font-size:10px; margin-top:4px; }
+    .value { font-size:16px; font-weight:800; text-align:right; white-space:nowrap; }
+    .value small { display:block; color:var(--muted); font-size:9px; font-weight:500; margin-top:3px; }
+    .bottom { position:fixed; z-index:5; left:0; right:0; bottom:0; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:rgba(9,10,12,.94); backdrop-filter:blur(14px); border-top:1px solid #292c31; }
+    .nav { max-width:620px; margin:auto; display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+    .nav button { min-width:0; border:1px solid #30343b; background:#1b1e23; color:#858b95; border-radius:11px; padding:11px 3px 10px; font-size:11px; font-weight:700; cursor:pointer; transition:.15s; }
+    .nav button.active { background:#f2f3f4; color:#101114; border-color:#f2f3f4; }
+    .nav button:not(.active) { opacity:.62; }
+    .nav .ico { display:block; font-size:15px; margin-bottom:4px; }
+    .message { color:var(--muted); font-size:12px; text-align:center; padding:25px 10px; }
+    .refresh { border:0; background:none; color:#b8bdc5; font-size:11px; padding:5px 0; cursor:pointer; }
+    .club-note { color:#aeb4bd; font-size:11px; margin:0 2px 10px; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="top"><div class="brand">БУРЕВЕСТНИК</div><div class="live">CLUB STATS</div></div>
+  <h1>Статистика клуба</h1>
+  <div class="sub" id="updated">Загружаем данные…</div>
+  <div class="summary">
+    <div class="stat"><small>Матчи игроков</small><strong id="totalMatches">—</strong></div>
+    <div class="stat"><small>Забитые голы</small><strong id="totalGoals">—</strong></div>
+  </div>
+  <div class="section-head"><h2 id="listTitle">Матчи</h2><span id="listCount"></span></div>
+  <input id="search" class="search" type="search" placeholder="Найти игрока…" autocomplete="off">
+  <div id="clubNote" class="club-note" hidden>Игроки, сыгравшие за клуб 100 матчей и более. Показаны первые 10.</div>
+  <div id="players" class="list"><div class="message">Подключаем статистику…</div></div>
+</div>
+<div class="bottom">
+  <div class="nav">
+    <button data-tab="matches" class="active"><span class="ico">▤</span>Матчи</button>
+    <button data-tab="goals"><span class="ico">⚽</span>Голы</button>
+    <button data-tab="club100"><span class="ico">🏆</span>Клуб 100</button>
+  </div>
+</div>
+<script>
+  // Вставь сюда URL веб-приложения Apps Script после развертывания.
+  const API_URL = 'https://script.google.com/macros/s/AKfycbwrTZN4c7vQjkTUUvEASx09vrnAQQV2GgKtoziR-iieOpFW5uTuV-LLcLjhPm0F8E5QMA/exec';
+
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#090a0c'); tg.setBackgroundColor('#090a0c'); } catch(e) {} }
+
+  let allPlayers = [];
+  let activeTab = 'matches';
+  let lastData = null;
+  const $ = id => document.getElementById(id);
+  const number = n => Number(n || 0).toLocaleString('ru-RU');
+
+  async function loadData() {
+    if (!API_URL || API_URL.includes('ВСТАВЬТЕ_URL')) {
+      $('players').innerHTML = '<div class="message">Добавь URL Apps Script в переменную API_URL в index.html.</div>';
+      $('updated').textContent = 'Ожидает подключения таблицы';
+      return;
+    }
+    try {
+      const response = await fetch(API_URL + '?t=' + Date.now(), {cache:'no-store'});
+      const data = await response.json();
+      if (!data.success) throw new Error(data.error || 'Ошибка API');
+      lastData = data;
+      allPlayers = data.players || [];
+      $('totalMatches').textContent = number(data.totals.playerMatches);
+      $('totalGoals').textContent = number(data.totals.goals);
+      const d = new Date(data.updatedAt);
+      $('updated').textContent = 'Обновлено: ' + d.toLocaleString('ru-RU', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+      render();
+    } catch (err) {
+      $('players').innerHTML = '<div class="message">Не удалось загрузить статистику.<br>' + escapeHtml(err.message) + '</div>';
+      $('updated').textContent = 'Ошибка обновления';
+    }
+  }
+
+  function render() {
+    const query = $('search').value.trim().toLocaleLowerCase('ru-RU');
+    let items = [...allPlayers];
+    let metric = 'matches';
+    if (activeTab === 'goals') metric = 'goals';
+    if (activeTab === 'club100') items = items.filter(p => p.matches >= 100).slice(0,10);
+    items.sort((a,b) => (b[metric] - a[metric]) || a.name.localeCompare(b.name,'ru'));
+    if (query) items = items.filter(p => p.name.toLocaleLowerCase('ru-RU').includes(query));
+    $('listTitle').textContent = activeTab === 'matches' ? 'Матчи' : activeTab === 'goals' ? 'Голы' : 'Клуб 100';
+    $('clubNote').hidden = activeTab !== 'club100';
+    $('listCount').textContent = items.length + ' игроков';
+    $('players').innerHTML = items.length ? items.map((p,i) => {
+      const val = activeTab === 'goals' ? p.goals : p.matches;
+      const label = activeTab === 'goals' ? 'голов' : 'матчей';
+      const secondary = activeTab === 'goals' ? number(p.matches) + ' матчей' : number(p.goals) + ' голов';
+      return `<div class="player"><div class="rank">${i+1}</div><div><div class="name">${escapeHtml(p.name)}</div><div class="meta">${secondary}</div></div><div class="value">${number(val)}<small>${label}</small></div></div>`;
+    }).join('') : '<div class="message">Пока нет игроков для отображения.</div>';
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  document.querySelectorAll('.nav button').forEach(btn => btn.addEventListener('click', () => {
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b === btn));
+    $('search').value = '';
+    render();
+    if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+  }));
+  $('search').addEventListener('input', render);
+
+  loadData();
+  setInterval(loadData, 5 * 60 * 1000);
+</script>
+</body>
+</html>
