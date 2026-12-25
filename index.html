@@ -5,63 +5,52 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090a0c">
   <title>Буревестник — статистика</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:ital,wght@0,600;1,400&display=swap" media="print" onload="this.media='all'">
   <style>
-    :root { color-scheme: dark; --bg:#090a0c; --panel:#15171b; --panel2:#1d2025; --line:#2b2e34; --muted:#9298a2; --white:#f5f6f7; }
+    :root { color-scheme:dark }
     * { box-sizing:border-box }
-    body { margin:0; min-height:100vh; background:var(--bg); color:var(--white); font-family:Arial,Helvetica,sans-serif; }
-    body:before { content:""; position:fixed; z-index:0; pointer-events:none; width:min(72vw,390px); aspect-ratio:1.5; left:50%; top:43%; transform:translate(-50%,-50%); background:url("logo.webp") center/contain no-repeat; opacity:.20; }
-    #app { position:relative; z-index:1; max-width:620px; min-height:100vh; margin:auto; padding:calc(18px + env(safe-area-inset-top)) 16px calc(94px + env(safe-area-inset-bottom)); }
-    .top { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
-    .brand { font-weight:900; letter-spacing:.11em; font-size:15px; }
-    .live { color:#b8bdc5; font-size:10px; letter-spacing:.12em; border:1px solid #454951; padding:6px 9px; border-radius:20px; }
-    h1 { font-size:26px; margin:0 0 5px; letter-spacing:-.04em; }
-    .sub { color:var(--muted); font-size:12px; margin-bottom:17px; }
-    .summary { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px; }
-    .stat { background:rgba(21,23,27,.92); border:1px solid var(--line); border-radius:15px; padding:14px; }
-    .stat small { display:block; color:var(--muted); font-size:11px; margin-bottom:7px; }
-    .stat strong { font-size:25px; letter-spacing:-.04em; }
-    .section-head { display:flex; align-items:center; justify-content:space-between; margin:18px 2px 10px; }
-    .section-head h2 { font-size:15px; margin:0; }
-    .section-head span { font-size:11px; color:var(--muted); }
-    .search { width:100%; background:#15171b; border:1px solid var(--line); color:white; border-radius:12px; padding:12px 13px; font-size:14px; outline:none; margin-bottom:10px; }
-    .list { display:flex; flex-direction:column; gap:7px; }
-    .player { display:grid; grid-template-columns:34px 1fr auto; gap:10px; align-items:center; background:rgba(21,23,27,.94); border:1px solid rgba(255,255,255,.07); border-radius:12px; padding:11px 12px; }
-    .rank { color:#858b95; font-size:12px; font-weight:700; text-align:center; }
-    .name { font-size:13px; font-weight:700; overflow-wrap:anywhere; }
-    .meta { color:var(--muted); font-size:10px; margin-top:4px; }
-    .value { font-size:16px; font-weight:800; text-align:right; white-space:nowrap; }
-    .value small { display:block; color:var(--muted); font-size:9px; font-weight:500; margin-top:3px; }
-    .bottom { position:fixed; z-index:5; left:0; right:0; bottom:0; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:rgba(9,10,12,.94); backdrop-filter:blur(14px); border-top:1px solid #292c31; }
-    .nav { max-width:620px; margin:auto; display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
-    .nav button { min-width:0; border:1px solid #30343b; background:#1b1e23; color:#858b95; border-radius:11px; padding:11px 3px 10px; font-size:11px; font-weight:700; cursor:pointer; transition:.15s; }
-    .nav button.active { background:#f2f3f4; color:#101114; border-color:#f2f3f4; }
-    .nav button:not(.active) { opacity:.62; }
-    .nav .ico { display:block; font-size:15px; margin-bottom:4px; }
-    .message { color:var(--muted); font-size:12px; text-align:center; padding:25px 10px; }
-    .refresh { border:0; background:none; color:#b8bdc5; font-size:11px; padding:5px 0; cursor:pointer; }
-    .club-note { color:#aeb4bd; font-size:11px; margin:0 2px 10px; }
+    body { margin:0; background:#303030; color:#fff; font-family:'Fira Sans Extra Condensed','Roboto Condensed','Arial Narrow',sans-serif; }
+    #app { max-width:480px; margin:auto; padding:calc(16px + env(safe-area-inset-top)) 15px calc(115px + env(safe-area-inset-bottom)); }
+    .bird { display:block; width:70px; margin:0 auto 10px; }
+    h1 { margin:0 0 14px; text-align:center; font-size:clamp(18px,6vw,23px); font-weight:600; letter-spacing:.05em; }
+    .summary { display:grid; grid-template-columns:1fr 110px; gap:13px; margin:0 3px 13px; }
+    .ad, .stat { background:#787878; border-radius:12px; min-height:85px; }
+    .ad { display:flex; align-items:center; padding:12px 21px; border-radius:18px / 12px; font-style:italic; font-size:16px; line-height:1.45; color:#fff; text-decoration:none; }
+    .stat { display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    .stat strong { font-size:42px; font-weight:600; letter-spacing:.05em; line-height:1.1; }
+    .stat small { font-size:10px; font-style:italic; text-align:center; }
+    .search { display:block; width:100%; margin-bottom:15px; padding:8px 14px; background:#787878; border:0; border-radius:10px; color:#fff; font:italic 16px/17px inherit; font-family:inherit; outline:none; }
+    .search::placeholder { color:#eee; }
+    .list { display:flex; flex-direction:column; gap:11px; }
+    .player { display:flex; align-items:center; gap:8px; min-height:42px; padding:6px 12px 6px 9px; background:#999; border-radius:10px; font-size:17px; font-weight:600; }
+    .name { flex:1; min-width:0; overflow-wrap:anywhere; }
+    .value { font-size:19px; }
+    .message { text-align:center; padding:25px 10px; color:#bbb; }
+    .bottom { position:fixed; left:0; right:0; bottom:0; background:#303030; padding:12px 14px calc(8px + env(safe-area-inset-bottom)); }
+    .nav { max-width:450px; margin:auto; display:grid; grid-template-columns:repeat(3,1fr); gap:13px; }
+    .nav button { height:34px; border:0; border-radius:10px; background:#232323; color:#fff; font-family:inherit; font-size:16px; font-weight:600; text-transform:uppercase; opacity:.75; cursor:pointer; }
+    .nav button.active { background:#fa262e; opacity:1; }
+    .city { text-align:center; font-size:12px; font-weight:600; letter-spacing:.03em; margin-top:10px; }
   </style>
 </head>
 <body>
 <div id="app">
-  <div class="top"><div class="brand">БУРЕВЕСТНИК</div><div class="live">CLUB STATS</div></div>
-  <h1>Статистика клуба</h1>
-  <div class="sub" id="updated">Загружаем данные…</div>
+  <img class="bird" src="data:image/png;base64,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" alt="">
+  <h1>ФУТБОЛЬНЫЙ КЛУБ БУРЕВЕСТНИК</h1>
   <div class="summary">
-    <div class="stat"><small>Матчи игроков</small><strong id="totalMatches">—</strong></div>
-    <div class="stat"><small>Забитые голы</small><strong id="totalGoals">—</strong></div>
+    <a class="ad" href="https://t.me/s1dre95">Место для вашей рекламы,<br>пишите @s1dre95</a>
+    <div class="stat"><strong id="totalGoals">—</strong><small>Общее количество голов</small></div>
   </div>
-  <div class="section-head"><h2 id="listTitle">Матчи</h2><span id="listCount"></span></div>
-  <input id="search" class="search" type="search" placeholder="Найти игрока…" autocomplete="off">
-  <div id="clubNote" class="club-note" hidden>Игроки, сыгравшие за клуб 100 матчей и более. Показаны первые 10.</div>
-  <div id="players" class="list"><div class="message">Подключаем статистику…</div></div>
+  <input id="search" class="search" type="search" placeholder="поиск игрока…" autocomplete="off">
+  <div id="players" class="list"><div class="message">Загружаем…</div></div>
 </div>
 <div class="bottom">
   <div class="nav">
-    <button data-tab="matches" class="active"><span class="ico">▤</span>Матчи</button>
-    <button data-tab="goals"><span class="ico">⚽</span>Голы</button>
-    <button data-tab="club100"><span class="ico">🏆</span>Клуб 100</button>
+    <button data-tab="matches" class="active">Матчи</button>
+    <button data-tab="goals">Голы</button>
+    <button data-tab="club100">Клуб 100</button>
   </div>
+  <div class="city">ЕКАТЕРИНБУРГ</div>
 </div>
 <script>
   // Вставь сюда URL веб-приложения Apps Script после развертывания.
@@ -87,11 +76,7 @@
   function show(data) {
     lastData = data;
     allPlayers = data.players;
-    $('totalMatches').textContent = number(data.totals.playerMatches);
-    $('totalGoals').textContent = number(data.totals.goals);
-    $('updated').textContent = data.updatedAt
-      ? 'Обновлено: ' + new Date(data.updatedAt).toLocaleString('ru-RU', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
-      : 'Сохранённые данные';
+    $('totalGoals').textContent = data.totals.goals;
     render();
   }
 
@@ -116,7 +101,6 @@
       } catch (err) {
         if (!lastData) {
           $('players').innerHTML = '<div class="message">Не удалось загрузить статистику.</div>';
-          $('updated').textContent = 'Ошибка обновления';
         }
       }
     }
@@ -132,14 +116,9 @@
     items.sort((a,b) => (b[metric] - a[metric]) || a.name.localeCompare(b.name,'ru'));
     if (activeTab === 'club100') items = items.slice(0,10);
     if (query) items = items.filter(p => p.name.toLocaleLowerCase('ru-RU').includes(query));
-    $('listTitle').textContent = activeTab === 'matches' ? 'Матчи' : activeTab === 'goals' ? 'Голы' : 'Клуб 100';
-    $('clubNote').hidden = activeTab !== 'club100';
-    $('listCount').textContent = items.length + ' игроков';
     $('players').innerHTML = items.length ? items.map((p,i) => {
       const val = activeTab === 'goals' ? p.goals : p.matches;
-      const label = activeTab === 'goals' ? 'голов' : 'матчей';
-      const secondary = activeTab === 'goals' ? number(p.matches) + ' матчей' : number(p.goals) + ' голов';
-      return `<div class="player"><div class="rank">${i+1}</div><div><div class="name">${escapeHtml(p.name)}</div><div class="meta">${secondary}</div></div><div class="value">${number(val)}<small>${label}</small></div></div>`;
+      return `<div class="player"><span>№${i+1}</span><span class="name">${escapeHtml(p.name)}</span><span class="value">${number(val)}</span></div>`;
     }).join('') : '<div class="message">Пока нет игроков для отображения.</div>';
   }
 
