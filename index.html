@@ -41,6 +41,21 @@
     .name { font-size:15px; font-weight:500; }
     .value { font-size:18px; font-weight:800; }
     .nav button { font-size:13px; font-weight:700; }
+    [hidden] { display:none !important; }
+    .player, .step { cursor:pointer; }
+    .podium { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; align-items:end; margin-bottom:4px; }
+    .step { display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:6px; min-width:0; padding:10px 4px; border-radius:12px; background:rgba(153,153,153,.82); border-top:4px solid; text-align:center; overflow-wrap:anywhere; }
+    .step b { font-size:20px; } .step span { font-size:12px; font-weight:700; line-height:1.25; } .step strong { font-size:24px; font-weight:800; }
+    .s1 { min-height:158px; border-color:#ffc83d; } .s2 { min-height:136px; border-color:#dfe4ea; } .s3 { min-height:122px; border-color:#d08a4e; }
+    .list h2 { margin:8px 0 0; font-size:16px; }
+    .next { flex-wrap:wrap; } .left { font-size:12px; font-weight:500; } .next i { width:100%; height:5px; background:#555; border-radius:3px; overflow:hidden; } .next u { display:block; height:100%; background:#fa262e; }
+    #card { position:fixed; inset:0; z-index:10; display:flex; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.65); }
+    .sheet { width:100%; max-width:480px; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); background:#303030; border-radius:20px 20px 0 0; border-top:4px solid #fa262e; }
+    .sheet h3 { margin:0 0 14px; font-size:20px; text-align:center; }
+    .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+    .grid div { display:flex; flex-direction:column; align-items:center; padding:12px 4px; background:#787878; border-radius:12px; text-align:center; }
+    .grid strong { font-size:24px; } .grid small { font-size:11px; }
+    #close { width:100%; margin-top:12px; height:40px; border:0; border-radius:10px; background:#232323; color:#fff; font-size:14px; font-weight:700; }
   </style>
 </head>
 <body>
@@ -54,6 +69,7 @@
   <input id="search" class="search" type="search" placeholder="поиск игрока…" autocomplete="off">
   <div id="players" class="list"><div class="message">Загружаем…</div></div>
 </div>
+<div id="card" hidden><div class="sheet"><div id="cardBody"></div><button id="close">Закрыть</button></div></div>
 <div class="bottom">
   <div class="nav">
     <button data-tab="matches" class="active">Матчи</button>
@@ -119,18 +135,41 @@
 
   function render() {
     const query = $('search').value.trim().toLocaleLowerCase('ru-RU');
-    let items = [...allPlayers];
-    let metric = 'matches';
-    if (activeTab === 'goals') metric = 'goals';
-    if (activeTab === 'club100') items = items.filter(p => p.matches >= 100);
-    items.sort((a,b) => (b[metric] - a[metric]) || a.name.localeCompare(b.name,'ru'));
-    if (activeTab === 'club100') items = items.slice(0,10);
-    if (query) items = items.filter(p => p.name.toLocaleLowerCase('ru-RU').includes(query));
-    $('players').innerHTML = items.length ? items.map((p,i) => {
-      const val = activeTab === 'goals' ? p.goals : p.matches;
-      return `<div class="player"><span>№${i+1}</span><span class="name">${escapeHtml(p.name)}</span><span class="value">${number(val)}</span></div>`;
-    }).join('') : '<div class="message">Пока нет игроков для отображения.</div>';
+    const metric = activeTab === 'goals' ? 'goals' : 'matches';
+    const sorted = [...allPlayers].sort((a,b) => (b[metric] - a[metric]) || a.name.localeCompare(b.name,'ru'));
+    let items = activeTab === 'club100' ? sorted.filter(p => p.matches >= 100).slice(0,10) : sorted;
+    const match = p => p.name.toLocaleLowerCase('ru-RU').includes(query);
+    items = items.map((p,i) => ({...p, place: i+1})).filter(match);
+    const attr = p => `data-n="${escapeHtml(p.name)}"`;
+    const row = p => `<div class="player" ${attr(p)}><span>№${p.place}</span><span class="name">${escapeHtml(p.name)}</span><span class="value">${number(p[metric])}</span></div>`;
+    let html = '';
+    if (!query && activeTab !== 'club100' && items.length >= 3) {
+      html = '<div class="podium">' + [1,0,2].map(i => { const p = items[i]; return `<div class="step s${i+1}" ${attr(p)}><b>${i+1}</b><span>${escapeHtml(p.name).replace(' ','<br>')}</span><strong>${number(p[metric])}</strong></div>`; }).join('') + '</div>';
+      items = items.slice(3);
+    }
+    html += items.map(row).join('');
+    if (activeTab === 'club100') {
+      const next = sorted.filter(p => p.matches < 100).slice(0,5).filter(match);
+      if (next.length) html += '<h2>На подходе</h2>' + next.map(p => `<div class="player next" ${attr(p)}><span class="name">${escapeHtml(p.name)}</span><span class="left">ещё ${100 - p.matches}</span><span class="value">${p.matches}</span><i><u style="width:${p.matches}%"></u></i></div>`).join('');
+    }
+    $('players').innerHTML = html || '<div class="message">Никого не нашлось</div>';
   }
+
+  function openCard(name) {
+    const p = allPlayers.find(x => x.name === name);
+    if (!p) return;
+    const place = key => 1 + allPlayers.filter(x => x[key] > p[key]).length;
+    const box = (value, label) => `<div><strong>${value}</strong><small>${label}</small></div>`;
+    $('cardBody').innerHTML = `<h3>${escapeHtml(p.name)}</h3><div class="grid">`
+      + box(p.matches, 'матчи') + box(p.goals, 'голы')
+      + box(p.matches ? (p.goals / p.matches).toFixed(2) : '0', 'голов за матч')
+      + box('№' + place('matches'), 'по матчам') + box('№' + place('goals'), 'по голам')
+      + box(p.matches >= 100 ? '✓' : 100 - p.matches, p.matches >= 100 ? 'в Клубе 100' : 'до Клуба 100') + '</div>';
+    $('card').hidden = false;
+    if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+  }
+  $('players').addEventListener('click', e => { const el = e.target.closest('[data-n]'); if (el) openCard(el.dataset.n); });
+  $('card').addEventListener('click', e => { if (e.target.id === 'card' || e.target.id === 'close') $('card').hidden = true; });
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
