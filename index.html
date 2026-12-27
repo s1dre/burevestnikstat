@@ -186,15 +186,16 @@
     [1,'Дебютант', '<path d="M7 6h8l2 9 9 4c2 1 2 5 0 5H7zM9 25v3M15 25v3M22 25v3"/>', '#5f7d5a'],
     [25,'Свой человек', `<path d="${shield}"/>`+ball(16,15,6), '#b8733e'],
     [50,'Гвардеец клуба', '<path d="M9 4h14v8a7 7 0 01-14 0zM9 7H4c0 5 2 7 6 7M23 7h5c0 5-2 7-6 7M16 19v6M10 28h12"/>'+star(16,10), '#8d99a8'],
-    [100,'Сердце команды', `<path d="${shield}"/><path d="M7 13q5 0 9 5 4-6 9-7-5 4-8 10l-4 1q1-2 3-3-4-5-9-6z" fill="currentColor" stroke="none"/>`, '#d62f37'],
+    [100,'Сердце команды', `<path d="${shield}"/>`, '#d62f37', true],
     [151,'Ветеран', '<path d="M2 27l10-15 5 7 4-5 9 13zM12 12V3l8 3-8 3"/>', '#2f7fc1'],
     [300,'Легенда клуба', `<path d="${shield}" fill="currentColor" fill-opacity=".35"/>`+star(16,11)+star(11,19)+star(21,19), '#d99a12']
   ];
   const medal = (list, value, unit) => {
     const got = list.filter(l => value >= l[0]).pop();
     const next = list.find(l => value < l[0]);
-    const [ , title, art, color] = got || [0, 'Пока нет', list[0][2], '#555'];
-    return `<div class="medal${got ? '' : ' off'}"><div class="disc" style="background:${color}"><svg viewBox="0 0 32 32">${art}</svg></div><strong>${title}</strong><small>${next ? `ещё ${next[0] - value} ${unit} до «${next[1]}»` : 'высший уровень'}</small></div>`;
+    const [ , title, art, color, crest] = got || [0, 'Пока нет', list[0][2], '#555'];
+    const emblem = crest ? `<image href="${document.querySelector('.bird').src}" x="7.5" y="7" width="17" height="15" preserveAspectRatio="xMidYMid meet"/>` : '';
+    return `<div class="medal${got ? '' : ' off'}"><div class="disc" style="background:${color}"><svg viewBox="0 0 32 32">${art}${emblem}</svg></div><strong>${title}</strong><small>${next ? `ещё ${next[0] - value} ${unit} до «${next[1]}»` : 'высший уровень'}</small></div>`;
   };
   let cardPlayer;
 
@@ -204,33 +205,49 @@
   // Картинку готовим заранее: телефон разрешает «Поделиться» только сразу после нажатия
   async function makeCard(p) {
     png = null;
-    const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1520;
     const x = c.getContext('2d');
     const text = (t, px, py, size, weight = 700, color = '#fff', max = 960) => { x.font = `${weight} ${size}px "Exo 2", Arial, sans-serif`; x.fillStyle = color; x.textAlign = 'center'; x.fillText(t, px, py, max); };
     const circle = (px, py, r, color) => { x.beginPath(); x.arc(px, py, r, 0, 7); x.fillStyle = color; x.fill(); };
-    try { await document.fonts.load('800 60px "Exo 2"', p.name); } catch(e) {}
-    x.fillStyle = '#303030'; x.fillRect(0,0,1080,1350);
-    x.fillStyle = '#fa262e'; x.fillRect(0,0,1080,18);
+    const box = (px, py, w, hh, color) => { x.fillStyle = color; x.beginPath(); if (x.roundRect) x.roundRect(px, py, w, hh, 30); else x.rect(px, py, w, hh); x.fill(); };
+    try { await Promise.all([500,700,800].map(w => document.fonts.load(`${w} 60px "Exo 2"`, p.name))); } catch(e) {}
+    x.fillStyle = '#303030'; x.fillRect(0,0,1080,1520);
+    x.fillStyle = '#fa262e'; x.fillRect(0,0,1080,14);
     const bird = await loadImg(document.querySelector('.bird').src);
-    if (bird) x.drawImage(bird, 440, 55, 200, 200 * bird.height / bird.width);
-    text('ФК БУРЕВЕСТНИК', 540, 200, 40, 800);
-    circle(540, 440, 190, '#787878');
+    const drawBird = (cx, cy, w) => { if (bird) { const bh = w * bird.height / bird.width; x.drawImage(bird, cx - w/2, cy - bh/2, w, bh); } };
+    drawBird(540, 90, 180);
+    circle(540, 330, 165, '#787878');
     const photo = await loadImg(`photos/${encodeURIComponent(p.name)}.jpg`);
     if (photo) {
       const s = Math.min(photo.width, photo.height);
-      x.save(); x.beginPath(); x.arc(540, 440, 190, 0, 7); x.clip();
-      x.drawImage(photo, (photo.width - s) / 2, (photo.height - s) / 2, s, s, 350, 250, 380, 380); x.restore();
-    } else text(p.name.split(' ').map(w => w[0]).slice(0,2).join(''), 540, 485, 130, 800);
-    text(p.name, 540, 725, 70, 800);
-    [[p.matches, 'матчи', 290], [p.goals, 'голы', 790]].forEach(([v, label, px]) => { text(v, px, 870, 120, 800); text(label, px, 920, 36, 500, '#bbb'); });
-    for (const [list, v, px] of [[MATCHES, p.matches, 290], [GOALS, p.goals, 790]]) {
+      x.save(); x.beginPath(); x.arc(540, 330, 165, 0, 7); x.clip();
+      x.drawImage(photo, (photo.width - s)/2, (photo.height - s)/2, s, s, 375, 165, 330, 330); x.restore();
+    } else text(p.name.split(' ').map(w => w[0]).slice(0,2).join(''), 540, 370, 110, 800);
+    text(p.name, 540, 580, 62, 800);
+    const place = key => 1 + allPlayers.filter(q => q[key] > p[key]).length;
+    [[p.matches, 'матчи'], [p.goals, 'голы'], [p.matches ? (p.goals/p.matches).toFixed(2) : '0', 'голов за матч'],
+     [place('matches'), 'место по матчам'], [place('goals'), 'место по голам'],
+     [p.matches >= 100 ? '✓' : 100 - p.matches, p.matches >= 100 ? 'в Клубе 100' : 'до Клуба 100']]
+    .forEach(([v, label], i) => {
+      const px = 45 + (i % 3) * 338, py = 630 + Math.floor(i/3) * 208;
+      box(px, py, 314, 186, '#787878');
+      text(v, px + 157, py + 103, 72, 800, '#fff', 290); text(label, px + 157, py + 152, 30, 500, '#fff', 290);
+    });
+    let n = 0;
+    for (const [list, v, unit] of [[MATCHES, p.matches, 'матч.'], [GOALS, p.goals, 'гол.']]) {
       const got = list.filter(l => v >= l[0]).pop();
-      if (!got) continue;
-      circle(px, 1095, 110, '#fff'); circle(px, 1095, 102, got[3]);
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 32 32" fill="none" stroke="#fff" color="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${got[2]}</svg>`;
+      const next = list.find(l => v < l[0]);
+      const left = 45 + n++ * 507, px = left + 241;
+      box(left, 1062, 483, 420, '#232323');
+      x.globalAlpha = got ? 1 : .5;
+      circle(px, 1210, 112, '#ccc'); circle(px, 1210, 103, got ? got[3] : '#555');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 32 32" fill="none" stroke="#fff" color="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${got ? got[2] : list[0][2]}</svg>`;
       const icon = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
-      if (icon) x.drawImage(icon, px - 70, 1025, 140, 140);
-      text(got[1], px, 1270, 42, 700, '#fff', 440);
+      if (icon) x.drawImage(icon, px - 72, 1138, 144, 144);
+      if (got && got[4]) drawBird(px, 1202, 74);
+      x.globalAlpha = 1;
+      text(got ? got[1] : 'Пока нет', px, 1385, 40, 700, '#fff', 450);
+      text(next ? `ещё ${next[0] - v} ${unit} до «${next[1]}»` : 'высший уровень', px, 1438, 28, 500, '#bbb', 450);
     }
     const blob = await new Promise(done => c.toBlob(done, 'image/png'));
     if (cardPlayer === p) png = {blob, url: c.toDataURL('image/png')};
