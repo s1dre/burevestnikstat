@@ -255,6 +255,17 @@
     return `${p.name}\nМатчи: ${p.matches}\nГолы: ${p.goals}\n\nАчивки за матчи: ${all(MATCHES, p.matches)}\nАчивки за голы: ${all(GOALS, p.goals)}\n\nВыгружено из @Burevestnikekb_Bot`;
   }
 
+  async function diagnose() {
+    try {
+      const d = await (await fetch(API_URL + '?ping=1', {cache: 'no-store'})).json();
+      if (d.version !== 3) return 'Развёрнута старая версия скрипта. Выпусти новую версию именно того развёртывания, ссылка которого стоит в index.html.';
+      if (!d.token) return 'В свойствах скрипта нет BOT_TOKEN.';
+      return 'Скрипт новый и отвечает, но отправка не прошла. Открой в Apps Script «Выполнения» и посмотри doPost.';
+    } catch (e) {
+      return 'Ссылка на скрипт не отвечает. Проверь API_URL в index.html и доступ «Все» в развёртывании.';
+    }
+  }
+
   async function share() {
     const p = cardPlayer, btn = $('share');
     if (btn.disabled) return;
@@ -277,7 +288,8 @@
       }
     } catch (e) {
       btn.textContent = 'Не получилось, нажми ещё раз';
-      if (tg && tg.showAlert) tg.showAlert(String(e.message).slice(0, 200));
+      const why = e instanceof TypeError || e instanceof SyntaxError ? await diagnose() : e.message;
+      if (tg && tg.showAlert) tg.showAlert(String(why).slice(0, 250)); else alert(why);
     }
     btn.disabled = false;
   }
