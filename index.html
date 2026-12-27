@@ -69,8 +69,6 @@
     .disc svg { width:42px; height:42px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; color:#fff; }
     .medal strong { font-size:14px; } .medal small { font-size:11px; color:#bbb; } .off .disc { opacity:.5; }
     #share { width:100%; margin-top:12px; height:42px; border:0; border-radius:10px; background:#fa262e; color:#fff; font-size:14px; font-weight:700; }
-    #preview { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.92); text-align:center; font-size:13px; }
-    #shot { max-width:100%; max-height:80vh; border-radius:14px; }
   </style>
 </head>
 <body>
@@ -85,7 +83,6 @@
   <div id="players" class="list"><div class="message">Загружаем…</div></div>
 </div>
 <div id="card" hidden><div class="sheet"><div id="cardBody"></div><button id="share">Поделиться карточкой</button><button id="close">Закрыть</button></div></div>
-<div id="preview" hidden><img id="shot" alt="Карточка игрока"><p>Зажми картинку, чтобы сохранить, или сделай скриншот.<br>Нажми мимо, чтобы закрыть.</p></div>
 <div class="bottom">
   <div class="nav">
     <button data-tab="matches" class="active">Матчи</button>
@@ -199,7 +196,7 @@
   };
   let cardPlayer;
 
-  let png = null;
+  let png = null, making;
   const loadImg = src => new Promise(done => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
 
   // Картинку готовим заранее: телефон разрешает «Поделиться» только сразу после нажатия
@@ -250,25 +247,47 @@
       text(next ? `ещё ${next[0] - v} ${unit} до «${next[1]}»` : 'высший уровень', px, 1438, 28, 500, '#bbb', 450);
     }
     const blob = await new Promise(done => c.toBlob(done, 'image/png'));
-    if (cardPlayer === p) png = {blob, url: c.toDataURL('image/png')};
+    if (cardPlayer === p) png = c.toDataURL('image/png');
+  }
+
+  function caption(p) {
+    const all = (list, v) => list.filter(l => v >= l[0]).map(l => l[1]).join(', ') || 'пока нет';
+    return `${p.name}\nМатчи: ${p.matches}\nГолы: ${p.goals}\n\nАчивки за матчи: ${all(MATCHES, p.matches)}\nАчивки за голы: ${all(GOALS, p.goals)}\n\nВыгружено из @Burevestnikekb_Bot`;
   }
 
   async function share() {
-    if (!png) return;
-    const file = new File([png.blob], 'burevestnik.png', {type: 'image/png'});
-    if (navigator.canShare && navigator.canShare({files: [file]})) {
-      try { await navigator.share({files: [file]}); return; }
-      catch (e) { if (e.name === 'AbortError') return; }
+    const p = cardPlayer, btn = $('share');
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = 'Готовлю…';
+    try {
+      await making;
+      if (!png) throw new Error('Картинка не готова, открой карточку заново');
+      if (!tg || !tg.initData) { // обычный браузер: просто скачиваем файл
+        const a = document.createElement('a'); a.href = png; a.download = `${p.name}.png`; a.click();
+        btn.textContent = 'Картинка скачана';
+      } else {
+        const direct = !!(tg.shareMessage && tg.isVersionAtLeast('8.0'));
+        const res = await fetch(API_URL, {method: 'POST', body: JSON.stringify({initData: tg.initData, image: png.split(',')[1], caption: caption(p), share: direct})});
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+        if (direct) {
+          btn.textContent = 'Поделиться карточкой';
+          tg.shareMessage(data.id, ok => { if (ok) btn.textContent = 'Отправлено ✓'; });
+        } else btn.textContent = 'Отправил в чат с ботом ✓'; // старая версия Telegram
+      }
+    } catch (e) {
+      btn.textContent = 'Не получилось, нажми ещё раз';
+      if (tg && tg.showAlert) tg.showAlert(String(e.message).slice(0, 200));
     }
-    $('shot').src = png.url; $('preview').hidden = false;
+    btn.disabled = false;
   }
-  $('preview').addEventListener('click', e => { if (e.target.id !== 'shot') $('preview').hidden = true; });
 
   function openCard(name) {
     const p = allPlayers.find(x => x.name === name);
     if (!p) return;
     cardPlayer = p;
-    makeCard(p);
+    making = makeCard(p);
+    $('share').textContent = 'Поделиться карточкой';
     const place = key => 1 + allPlayers.filter(x => x[key] > p[key]).length;
     const box = (value, label) => `<div><strong>${value}</strong><small>${label}</small></div>`;
     const initials = p.name.split(' ').map(w => w[0]).slice(0,2).join('');
